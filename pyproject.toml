@@ -1,0 +1,21 @@
+# AMOR — modèle 1D chaleur + humidité dans la pierre
+# Installation (depuis ce dossier) :   pip install -e .
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "amor"
+version = "1.0"
+description = "AMOR : transferts couplés de chaleur et d'humidité dans la pierre (moteur amor_mol, référence hamopy)"
+readme = "README.md"
+requires-python = ">=3.13"
+license = { text = "GPL-3.0-or-later" }          # reprend du code de hamopy (GNU GPL v3)
+dependencies = ["numpy", "scipy", "pandas", "matplotlib", "openpyxl"]   # versions exactes : requirements.txt
+
+[tool.setuptools]
+# hamopy (copie locale corrigée, © S. Rouchier, GPL v3) est rangé dans moteur/hamopy/ et importé sous son nom.
+packages = ["moteur", "simulation", "hamopy", "hamopy.materials", "hamopy.examples"]
+
+[tool.setuptools.package-dir]
+hamopy = "moteur/hamopy"

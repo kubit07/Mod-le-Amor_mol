@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+venv/
+.venv/
+
+# Données de mesure : jamais versionnées
+donnees/*
+!donnees/.gitkeep
+*.xlsx
+*.xls
+*.csv
+*.csv.gz
+*.ccd
+
+# Résultats : régénérés par les scripts
+resultats/*
+!resultats/.gitkeep
+*.npz
+*.pkl
+*.png
+*.log
+*.tmp
+
+# Fichiers temporaires des tests
+tests/*.txt
