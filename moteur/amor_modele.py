@@ -14,7 +14,6 @@ comme potentiel (Künzel, 1995).
     [ESTIMÉ]      hypothèse de travail
 """
 import numpy as np
-import pandas as pd
 
 
 # =============================================================================
@@ -115,7 +114,6 @@ MATERIAUX = {
 # --- Grandeurs déduites -------------------------------------------------------
 def completer(m):
     m["rho_s"] = m["rho_mineral"] * (1.0 - m["porosite"])   # ρ_s   [DÉDUIT] ρ_s = ρ_min (1 − ε), masse volumique sèche
-    m["rhoc"]  = m["rho_s"] * m["cp"]                        # c_p·ρ_s  J/(m³·K) capacité thermique volumique sèche
     m["A"]     = m["A_huby"] * 10.0 / 60.0                   # A      kg/(m²·s^0.5) même A en unités SI
     m["w80"]   = m["w80_frac"] * m["w_f"]                    # w80    kg/m³ point de l'isotherme à 80 % HR
 for _m in MATERIAUX.values():
@@ -158,90 +156,6 @@ def D_w(w, A, w_f):
 def lam_humide(w, lam0, b_lam, rho_s):
     """Conductivité en fonction de l'eau — Künzel (1995) éq. 27 : λ = λ0 (1 + b·w/ρ_s)."""
     return lam0 * (1.0 + b_lam * w / rho_s)
-
-# =============================================================================
-# MAILLAGE
-# =============================================================================
-def creer_tranches(couches, dx=0.001):
-    """Découpe l'éprouvette en tranches de dx ; chaque tranche reçoit son matériau."""
-    epaisseur = sum(e for _, e in couches)
-    x = np.arange(0.0, epaisseur + dx / 2, dx)
-    limites = np.cumsum([e for _, e in couches])
-    noms = []
-    for xi in x:
-        k = min(int(np.searchsorted(limites, xi - 1e-9)), len(couches) - 1)
-        noms.append(couches[k][0])
-    return x, np.array(noms)
-
-# =============================================================================
-# CHALEUR SEULE, MATÉRIAU SEC — Benkhaled et al. (2021), éq. 4 et 5
-# =============================================================================
-#   c ρ_s ∂T/∂t = ∂/∂x (λ ∂T/∂x) ; volumes finis, schéma explicite.
-
-def flux_fourier(T, lam_interfaces, dx):
-    """Flux de Fourier entre tranches voisines : j_q = −λ ∇T."""
-    return lam_interfaces * (T[:-1] - T[1:]) / dx
-
-def bilan(T, lam_interfaces, dx):
-    """Gain de chaleur de chaque tranche : entrée − sortie."""
-    flux = flux_fourier(T, lam_interfaces, dx)
-    g = np.zeros_like(T)
-    g[:-1] -= flux
-    g[1:]  += flux
-    return g
-
-def pas_de_temps_stable(capacite, lam_interfaces, dx, h_arriere, securite=0.8):
-    """Pas de temps stable du schéma explicite : dt < C_i / ΣG_i."""
-    G = np.zeros_like(capacite)
-    G[:-1] += lam_interfaces / dx
-    G[1:]  += lam_interfaces / dx
-    G[-1]  += h_arriere
-    return securite * np.min(capacite / G)
-
-def simuler_thermique(couches, T_surface, duree_h, h_arriere=0.0, T_air_arriere=22.0,
-                      T_initiale=21.0, profondeurs_cm=PROFONDEURS_CM, pas_sortie_s=60, dx=0.001):
-    """
-    couches    : liste (matériau, épaisseur en m) de la face exposée vers l'arrière
-    T_surface  : fonction t_s -> T(°C) imposée à la face exposée (condition de Dirichlet)
-    duree_h    : durée simulée (h)
-    h_arriere  : 0 = arrière isolé ; sinon échange h·(T − T_air_arriere) [W/(m²·K)]
-    Retour : DataFrame (t_h, surface, T aux profondeurs en °C)
-    """
-    x, noms = creer_tranches(couches, dx)
-    n = len(x)
-    lam  = np.array([MATERIAUX[nm]["lam0"] for nm in noms])
-    rhoc = np.array([MATERIAUX[nm]["rhoc"] for nm in noms])
-    lam_interfaces = 2 * lam[:-1] * lam[1:] / (lam[:-1] + lam[1:])     # moyenne harmonique
-    volume = np.full(n, dx); volume[0] = volume[-1] = dx / 2
-    capacite = rhoc * volume
-    dt = pas_de_temps_stable(capacite, lam_interfaces, dx, h_arriere)
-
-    T = np.full(n, float(T_initiale))
-    prof_m = np.array(profondeurs_cm) / 100
-    nb_pas = int(duree_h * 3600 / dt)
-    enregistrer = max(1, int(round(pas_sortie_s / dt)))
-    sortie = []
-    for k in range(nb_pas + 1):
-        t = k * dt
-        T[0] = T_surface(t)
-        if k % enregistrer == 0:
-            sortie.append([t / 3600, T[0], *np.interp(prof_m, x, T)])
-        g = bilan(T, lam_interfaces, dx)
-        g[-1] -= h_arriere * (T[-1] - T_air_arriere)
-        T = T + dt * g / capacite
-        T[0] = T_surface(t + dt)
-    cols = ["t_h", "surface"] + [f"T_{p:g}cm" for p in profondeurs_cm]
-    res = pd.DataFrame(sortie, columns=cols)
-    res.attrs["materiau_aux_capteurs"] = [noms[np.argmin(abs(x - p))] for p in prof_m]
-    return res
-
-# =============================================================================
-# FORÇAGE : série horaire imposée à la face exposée
-# =============================================================================
-def forcage_depuis_tableau(heures, valeurs):
-    """Renvoie une fonction t_s -> valeur, interpolée linéairement entre les heures."""
-    heures = np.asarray(heures, float); valeurs = np.asarray(valeurs, float)
-    return lambda t_s: float(np.interp(t_s / 3600.0, heures, valeurs))
 
 # =============================================================================
 # DÉFORMATION (post-traitement) : ε = α ΔT + ε_h g(w)

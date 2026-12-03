@@ -50,7 +50,6 @@ Sans fichier de mesures :
 | `python tests/benchmarks_hamstad.py` | HAMSTAD n° 2 (solution analytique) et n° 5 (contre hamopy d'origine) |
 | `python tests/ref_absorption_kunzel.py` | la loi de Künzel redonne l'absorption mesurée A·√t (sans moteur) |
 | `python tests/test_tranches.py --jours 4` | points de sauvegarde sur une année fictive (essai rapide) |
-| `python tests/comp_chaleur.py` | chaleur seule : schéma explicite contre amor_hamopy |
 | `python tests/test_determinisme.py --cas chaleur` | mêmes entrées → mêmes sorties au bit près (climat synthétique) |
 | `python tests/validation_moteur.py B` / `C` | phases B (T1–T6) et C (HAMSTAD) du protocole de validation |
 
